@@ -24,9 +24,10 @@
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d', { alpha: false });
 
-  // ✅ Inicializamos antes de usar
+  // 🔑 Declaramos variables primero
   let centerX = 0, centerY = 0;
 
+  // ✅ Definimos la función, pero NO la llamamos aún
   function resize(){
     const dpr = Math.max(1, window.devicePixelRatio || 1);
     canvas.width = Math.floor(window.innerWidth * dpr);
@@ -38,15 +39,13 @@
     centerY = window.innerHeight/2;
     drawBackground();
   }
-  window.addEventListener('resize', resize);
-  resize(); // ✅ Ya no da error
 
   function drawBackground(){
     ctx.fillStyle = '#000';
     ctx.fillRect(0,0,canvas.width,canvas.height);
   }
 
-  // Colores corregidos
+  // Colores
   const colores = ['white', '#ffcb7d', '#FFA216'];
 
   ctx.lineWidth = 2;
@@ -77,8 +76,7 @@
 
   function drawIteration(index){
     const color_index = Math.floor(index / 15) % 3;
-    const c = colores[color_index];
-    ctx.strokeStyle = c;
+    ctx.strokeStyle = colores[color_index];
 
     ctx.save();
     ctx.translate(centerX, centerY);
@@ -92,8 +90,6 @@
     ctx.restore();
   }
 
-  drawBackground();
-
   function frame(){
     if(!running) return;
     for(let s=0; s<stepsPerFrame && i < 360; s++, i++){
@@ -106,6 +102,13 @@
       document.getElementById('info').textContent = `Listo — dibujo completado (i = 360)`;
     }
   }
+
+  // ✅ Esperamos a que el DOM esté cargado ANTES de llamar resize()
+  window.addEventListener('DOMContentLoaded', () => {
+    resize(); // <-- AHORA ya centerX existe
+    window.addEventListener('resize', resize);
+    requestAnimationFrame(frame);
+  });
 
   document.getElementById('pause').addEventListener('click', () => {
     running = !running;
@@ -125,9 +128,7 @@
     requestAnimationFrame(frame);
   });
 
-  requestAnimationFrame(frame);
   canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
-
 })();
 </script>
 </body>
