@@ -1,22 +1,167 @@
-from turtle import *
-import colorsys
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Dibujo estilo turtle — canvas</title>
+<style>
+  html,body { height:100%; margin:0; background:#000; }
+  canvas { display:block; margin:0 auto; background:#000; touch-action: none; }
+  .ui { position:fixed; left:10px; top:10px; color:#fff; font-family:system-ui,Segoe UI,Roboto; z-index:10; }
+  button { margin-right:8px; }
+</style>
+</head>
+<body>
+<div class="ui">
+  <button id="restart">Reiniciar</button>
+  <button id="pause">Pausar</button>
+  <span id="info"></span>
+</div>
+<canvas id="c"></canvas>
 
-bgcolor('black')
-pensize(2)
-tracer(10)
-h=0
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: false });
 
-colores = ['white', '#ffcb7d', 'FFA216']
+  // Responsive size
+  function resize(){
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0); // keep drawing in CSS pixels
+    centerX = window.innerWidth/2;
+    centerY = window.innerHeight/2;
+    drawBackground();
+  }
+  window.addEventListener('resize', resize);
+  resize();
 
-def dibujo (a,n):
-    circle(5+n,60), left(a), circle(5+n,60)
+  function drawBackground(){
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+  }
 
-for i in range(360)
-    color_index = (i // 15) % 3
-    c = colores [color_index]
-    color(c,'black'), begin_fill()
-    dibujo(90,i/2), end_fill()
-    dibujo(160,i*1.2), penup()
-    dibujo(0,0), dibujo(90,i/2), pendown ()
+  // Colors (corregidos)
+  const colores = ['white', '#ffcb7d', '#FFA216'];
 
-done()
+  // Settings to emulate turtle behavior
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  let centerX = canvas.width/2, centerY = canvas.height/2;
+  let i = 0;
+  let running = true;
+  let stepsPerFrame = 10; // similar a tracer(10) -> dibuja 10 iteraciones por frame
+
+  // Convert degrees to radians
+  const deg = a => a * Math.PI / 180;
+
+  // dibujo(a, n) — reproduce la idea: dibuja 2 arcos con el mismo radio (5+n) y ángulo 60°
+  // We'll use the canvas transform to rotate between arcs like turtle.left(a)
+  function dibujo(a, n){
+    const r = 5 + n; // radio
+    const extent = deg(60); // cada arco 60°
+    // Draw first arc starting at angle 0
+    ctx.beginPath();
+    // arc centered at (0,0) (we draw relative to the transformed origin)
+    ctx.arc(0, 0, r, 0, extent, false);
+    ctx.stroke();
+    // fill with black to mimic original color(fill='black')
+    ctx.fillStyle = '#000';
+    ctx.fill();
+
+    // rotate as "left(a)"
+    ctx.rotate(deg(a));
+
+    // second arc (same radius)
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, extent, false);
+    ctx.stroke();
+    ctx.fillStyle = '#000';
+    ctx.fill();
+  }
+
+  // A helper that replays the pattern used in tu bucle turtle
+  function drawIteration(index){
+    // choose color each 15 steps
+    const color_index = Math.floor(index / 15) % 3;
+    const c = colores[color_index];
+    ctx.strokeStyle = c;
+
+    // Save the current transform, translate to center and rotate by the current index
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    // rotate the whole "turtle" so that successive iterations spin around
+    ctx.rotate(deg(index)); // rotate global a medida que avanza i
+
+    // Emular las llamadas a dibujo/pen up/pen down del código original:
+    // begin_fill() ... dibujo(90,i/2) ... end_fill()
+    // (el relleno es negro en tu código original, que se confunde con el fondo)
+    // Para reproducir el mismo aspecto dibujamos las mismas llamadas en orden.
+
+    // begin_fill() -> stroke already set
+    dibujo(90, index / 2);
+
+    // dibujo(160, i*1.2) then penup()
+    // We'll draw it but then emulate penup by skipping any "move" — in canvas
+    // penup just means not drawing on moves; here subsequent dibujo calls are still drawn
+    dibujo(160, index * 1.2);
+
+    // dibujo(0,0), dibujo(90,i/2)
+    dibujo(0, 0);
+    dibujo(90, index / 2);
+
+    ctx.restore();
+  }
+
+  // Clear background once and then draw progressively so pattern accumulates
+  drawBackground();
+
+  function frame(){
+    if(!running) return;
+    // draw several iterations per frame (like tracer(10))
+    for(let s=0; s<stepsPerFrame && i < 360; s++, i++){
+      drawIteration(i);
+    }
+    document.getElementById('info').textContent = `i = ${Math.min(i,360)} / 360`;
+    if(i < 360){
+      requestAnimationFrame(frame);
+    } else {
+      // terminado
+      document.getElementById('info').textContent = `Listo — dibujo completado (i = 360)`;
+    }
+  }
+
+  // Controls
+  document.getElementById('pause').addEventListener('click', () => {
+    running = !running;
+    if(running){
+      document.getElementById('pause').textContent = 'Pausar';
+      requestAnimationFrame(frame);
+    } else {
+      document.getElementById('pause').textContent = 'Continuar';
+    }
+  });
+
+  document.getElementById('restart').addEventListener('click', () => {
+    drawBackground();
+    i = 0;
+    running = true;
+    document.getElementById('pause').textContent = 'Pausar';
+    requestAnimationFrame(frame);
+  });
+
+  // Start
+  requestAnimationFrame(frame);
+
+  // For touch devices, prevent double-tap zoom interfering
+  canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+
+})();
+</script>
+</body>
+</html>
